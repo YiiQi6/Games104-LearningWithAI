@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Games104 + Games101 学习进度仪表盘</title>
+<style>
+:root {
+  --bg: #0d1117;
+  --bg-card: #161b22;
+  --bg-hover: #21262d;
+  --border: #30363d;
+  --text: #c9d1d9;
+  --text-muted: #8b949e;
+  --accent: #58a6ff;
+  --accent-dim: #1f6feb33;
+  --green: #3fb950;
+  --green-dim: #2ea04333;
+  --orange: #d29922;
+  --orange-dim: #bb800933;
+  --red: #f85149;
+  --purple: #a371f7;
+  --purple-dim: #8957e533;
+  --render-tag: #f0883e;
+  --radius: 8px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+
+/* Header */
+.header { background:var(--bg-card); border-bottom:1px solid var(--border); padding:16px 24px; position:sticky; top:0; z-index:100; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.header h1 { font-size:20px; font-weight:600; }
+.header .subtitle { color:var(--text-muted); font-size:13px; }
+.header .stats { display:flex; gap:16px; flex-wrap:wrap; }
+.header .stats .stat { display:flex; flex-direction:column; align-items:center; }
+.header .stats .stat .val { font-size:24px; font-weight:700; color:var(--accent); }
+.header .stats .stat .lbl { font-size:11px; color:var(--text-muted); }
+
+/* Main layout */
+.container { max-width:1300px; margin:0 auto; padding:20px 24px; }
+
+/* Progress bar */
+.progress-section { margin-bottom:24px; }
+.progress-bar-wrap { background:var(--bg-hover); border-radius:var(--radius); height:10px; overflow:hidden; margin:8px 0; }
+.progress-bar-fill { background:linear-gradient(90deg,var(--accent),var(--purple)); height:100%; border-radius:var(--radius); transition:width .3s; }
+
+/* Controls */
+.controls { display:flex; gap:12px; margin-bottom:20px; flex-wrap:wrap; align-items:center; }
+.controls button { padding:6px 14px; border-radius:var(--radius); border:1px solid var(--border); cursor:pointer; font-size:13px; background:var(--bg-card); color:var(--text); transition:.15s; }
+.controls button:hover { background:var(--bg-hover); border-color:var(--accent); }
+.controls button.active { background:var(--accent-dim); border-color:var(--accent); color:var(--accent); }
+.controls select { padding:6px 12px; border-radius:var(--radius); border:1px solid var(--border); background:var(--bg-card); color:var(--text); font-size:13px; }
+.search-input { padding:6px 12px; border-radius:var(--radius); border:1px solid var(--border); background:var(--bg-card); color:var(--text); font-size:13px; width:240px; outline:none; }
+.search-input:focus { border-color:var(--accent); }
+
+/* Section titles */
+.section-title { font-size:16px; font-weight:600; margin:28px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--border); color:var(--text); display:flex; align-items:center; gap:8px; }
+.section-title .tag { font-size:11px; padding:2px 8px; border-radius:12px; font-weight:500; }
+.section-title .tag.render { background:var(--render-tag); color:#000; }
+.section-title .tag.core { background:var(--accent); color:#000; }
+.section-title .count { font-size:12px; color:var(--text-muted); font-weight:400; }
+
+/* Chapter card */
+.chapter-card { background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); margin-bottom:10px; overflow:hidden; transition:.15s; }
+.chapter-card:hover { border-color:var(--accent); }
+.chapter-card.render-chapter { border-left:3px solid var(--render-tag); }
+.chapter-card.completed { border-left:3px solid var(--green); }
+.chapter-card.in-progress { border-left:3px solid var(--orange); }
+.chapter-card.prep-chapter { border-left:3px solid var(--purple); }
+
+.card-header { padding:14px 18px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; user-select:none; }
+.card-header:hover { background:var(--bg-hover); }
+.card-header .left { display:flex; align-items:center; gap:12px; flex:1; min-width:0; }
+.card-header .ch-num { font-size:13px; color:var(--text-muted); font-weight:600; white-space:nowrap; }
+.card-header .ch-title { font-size:15px; font-weight:600; }
+.card-header .ch-info { font-size:12px; color:var(--text-muted); margin-left:4px; }
+.card-header .right { display:flex; align-items:center; gap:10px; flex-shrink:0; }
+.card-header .badge { font-size:11px; padding:2px 8px; border-radius:10px; font-weight:500; }
+.badge.render-badge { background:var(--render-tag); color:#000; }
+.badge.g101-badge { background:var(--purple-dim); color:var(--purple); }
+.card-header .arrow { font-size:14px; color:var(--text-muted); transition:.2s; }
+.card-header.open .arrow { transform:rotate(90deg); }
+.card-progress-mini { width:80px; height:4px; background:var(--bg-hover); border-radius:2px; overflow:hidden; }
+.card-progress-mini .fill { height:100%; background:var(--green); transition:.3s; }
+
+/* Card body */
+.card-body { display:none; padding:0 18px 18px; border-top:1px solid var(--border); }
+.card-body.open { display:block; }
+
+/* Knowledge point table */
+.kp-table { width:100%; border-collapse:collapse; font-size:13px; margin-top:12px; }
+.kp-table th { text-align:left; padding:8px 10px; background:var(--bg-hover); color:var(--text-muted); font-weight:500; font-size:12px; white-space:nowrap; }
+.kp-table th:first-child { border-radius:var(--radius) 0 0 var(--radius); }
+.kp-table th:last-child { border-radius:0 var(--radius) var(--radius) 0; }
+.kp-table td { padding:10px; border-bottom:1px solid var(--border); vertical-align:top; }
+.kp-table tr:hover td { background:var(--bg-hover); }
+.kp-table .kp-num { color:var(--text-muted); white-space:nowrap; width:40px; }
+.kp-table .kp-name { font-weight:600; white-space:nowrap; min-width:120px; }
+.kp-table .kp-concept { color:var(--text); min-width:200px; }
+.kp-table .kp-unity { color:var(--accent); min-width:200px; }
+.kp-table .kp-check { width:40px; text-align:center; }
+.kp-checkbox { width:18px; height:18px; cursor:pointer; accent-color:var(--green); }
+
+/* Assignments */
+.assignments { margin-top:14px; padding:12px; background:var(--bg-hover); border-radius:var(--radius); }
+.assignments h4 { font-size:13px; color:var(--text-muted); margin-bottom:8px; }
+.assignment-item { display:flex; align-items:flex-start; gap:10px; padding:6px 0; font-size:13px; }
+.assignment-item .as-check { margin-top:2px; flex-shrink:0; }
+.assignment-item .as-desc { flex:1; }
+.assignment-item .as-done { color:var(--green); text-decoration:line-through; }
+
+/* Progress pill */
+.progress-pill { font-size:11px; padding:3px 8px; border-radius:10px; font-weight:500; }
+.progress-pill.full { background:var(--green-dim); color:var(--green); }
+.progress-pill.partial { background:var(--orange-dim); color:var(--orange); }
+.progress-pill.none { background:var(--bg-hover); color:var(--text-muted); }
+
+/* Table of contents sidebar */
+.toc { position:fixed; right:16px; top:120px; width:180px; background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); padding:12px; font-size:12px; max-height:calc(100vh - 160px); overflow-y:auto; display:none; z-index:50; }
+.toc a { display:block; padding:3px 0; color:var(--text-muted); transition:.1s; }
+.toc a:hover { color:var(--accent); text-decoration:none; }
+.toc .toc-section { color:var(--text); font-weight:600; margin-top:8px; padding-top:4px; border-top:1px solid var(--border); }
+@media(min-width:1500px) { .toc { display:block; } }
+
+/* Toast */
+.toast { position:fixed; bottom:24px; right:24px; background:var(--green); color:#000; padding:10px 20px; border-radius:var(--radius); font-size:13px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .3s; z-index:200; }
+.toast.show { opacity:1; }
+
+/* Footer */
+.footer { text-align:center; padding:40px 24px; color:var(--text-muted); font-size:12px; }
+.footer a { color:var(--accent); }
+
+/* Responsive */
+@media(max-width:768px) {
+  .header { flex-direction:column; align-items:flex-start; }
+  .kp-table { font-size:12px; }
+  .kp-table th, .kp-table td { padding:6px; }
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div>
+    <h1>📘 Games104 + Games101 学习仪表盘</h1>
+    <div class="subtitle">现代游戏引擎：从入门到实践 & 计算机图形学入门</div>
+  </div>
+  <div class="stats">
+    <div class="stat"><span class="val" id="statChapters">0/23</span><span class="lbl">已完成章节</span></div>
+    <div class="stat"><span class="val" id="statKP">0/98</span><span class="lbl">已完成知识点</span></div>
+    <div class="stat"><span class="val" id="statAssign">0/39</span><span class="lbl">已完成作业</span></div>
+    <div class="stat"><span class="val" id="statPercent">0%</span><span class="lbl">总进度</span></div>
+  </div>
+</header>
+
+<div class="container">
+
+<!-- Global progress -->
+<div class="progress-section">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <span style="font-weight:600;">总体学习进度</span>
+    <span style="font-size:13px;color:var(--text-muted);" id="progressLabel">0%</span>
+  </div>
+  <div class="progress-bar-wrap"><div class="progress-bar-fill" id="globalProgressBar" style="width:0%"></div></div>
+</div>
+
+<!-- Controls -->
+<div class="controls">
+  <button onclick="filterChapters('all')" class="active" id="filterAll">全部章节</button>
+  <button onclick="filterChapters('incomplete')" id="filterIncomplete">未完成</button>
+  <button onclick="filterChapters('in-progress')" id="filterInProgress">进行中</button>
+  <button onclick="filterChapters('completed')" id="filterCompleted">已完成</button>
+  <select id="sectionFilter" onchange="onSectionFilter()">
+    <option value="all">全部模块</option>
+    <option value="part1">第一部分：引擎架构综述</option>
+    <option value="prep">前置补充：Games101渲染基础</option>
+    <option value="part2">第二部分：渲染系统</option>
+    <option value="part3">第三部分：动画系统</option>
+    <option value="part4">第四部分：物理系统</option>
+    <option value="part5">第五部分：特效与声效</option>
+    <option value="part6">第六部分：工具链</option>
+    <option value="part7">第七部分：GamePlay与AI</option>
+    <option value="part8">第八部分：网络架构</option>
+    <option value="part9">第九部分：现代架构与前沿</option>
+  </select>
+  <input type="text" class="search-input" placeholder="搜索知识点..." oninput="onSearch(this.value)" id="searchInput">
+  <button onclick="resetAll()" style="color:var(--red);border-color:var(--red);">重置全部进度</button>
+</div>
+
+<!-- Chapters go here -->
+<div id="chaptersContainer"></div>
+
+</div>
+
+<div class="footer">
+  Games104 课程资源：<a href="https://games104.boomingtech.com/" target="_blank">官网</a> ·
+  <a href="https://www.bilibili.com/" target="_blank">B站</a> ·
+  <a href="https://github.com/BoomingTech/Piccolo" target="_blank">Piccolo引擎</a> ·
+  <a href="https://games-cn.org/games104-slides/" target="_blank">课件</a>
+  &nbsp;|&nbsp;
+  Games101：<a href="https://sites.cs.ucsb.edu/~lingqi/teaching/games101.html" target="_blank">官网</a> ·
+  <a href="https://www.bilibili.com/video/BV1X7411F744" target="_blank">B站</a>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ====== CHAPTER DATA ======
+const chapters = [
+  // Part 0: Prep
+  {
+    id: 'prep', section:'prep', sectionName:'前置补充：Games101渲染基础', num:'预备',
+    title:'Games101渲染基础 (学习Ch04前完成)', folder:'Assets/Chapter04_101Prep/',
+    isRender:true, isPrep:true, g101:'Games101 L01-L09',
+    kps: [
+      {id:'P1',name:'变换与MVP矩阵',concept:'线性代数复习、二维/三维变换、模型/视图/投影矩阵推导、视口变换',unity:'Unity内置矩阵 UNITY_MATRIX_MVP、UnityObjectToClipPos()、Transform与矩阵关系'},
+      {id:'P2',name:'光栅化基础',concept:'屏幕空间、三角形光栅化、采样理论、抗锯齿原理(MSAA/SSAA)',unity:'SV_POSITION语义、光栅化状态配置、Unity MSAA设置'},
+      {id:'P3',name:'深度缓冲与可见性',concept:'Z-Buffer算法、深度测试、深度写入、Early-Z优化',unity:'ZWrite/ZTest配置、_CameraDepthTexture、LinearEyeDepth/Linear01Depth'},
+      {id:'P4',name:'着色模型基础',concept:'Blinn-Phong反射模型、着色频率(Flat/Gouraud/Phong)、图形管线全流程',unity:'UnityCG.cginc内置函数、Surface Shader vs Vertex-Fragment Shader'}
+    ],
+    assignments:['实现Unlit MVP着色器 + 手动构建Z-Buffer的C#脚本']
+  },
+  // Part 1
+  {
+    id:'ch01', section:'part1', sectionName:'第一部分：引擎架构综述', num:'01',
+    title:'游戏引擎导论', folder:'Assets/Chapter01/',
+    kps: [
+      {id:'1.1',name:'引擎历史与分类',concept:'从Doom到现代商业引擎的发展脉络、自研vs商业引擎vs开源、引擎的边界定义',unity:'Unity架构总览、各模块(Core/Rendering/Physics/Audio等)的职责划分'},
+      {id:'1.2',name:'引擎功能全景',concept:'渲染/动画/物理/GamePlay/工具链/网络/音频/AI各子系统简介及其协同关系',unity:'Unity中对应模块概览、Package Manager中各官方包的作用'},
+      {id:'1.3',name:'游戏引擎与现代游戏开发',concept:'引擎在游戏工业化中的角色、资产管线、团队分工与引擎使用方式',unity:'Unity项目结构最佳实践、Assets目录规范、Prefab工作流'}
+    ],
+    assignments:['搭建Unity项目骨架，创建各子系统空文件夹结构，编写项目README说明各文件夹职责']
+  },
+  {
+    id:'ch02', section:'part1', sectionName:'第一部分：引擎架构综述', num:'02',
+    title:'引擎架构分层', folder:'Assets/Chapter02/',
+    kps: [
+      {id:'2.1',name:'5+1层架构',concept:'平台层→核心层→资源层→功能层→工具层 + 第三方库，各层职责与接口',unity:'Unity的C++核心层+CLR/IL2CPP脚本层的对应关系、Native Plugin接口'},
+      {id:'2.2',name:'平台抽象层(PAL)',concept:'HAL概念、平台差异化处理、文件系统/线程/图形API抽象',unity:'Unity平台宏(UNITY_EDITOR/UNITY_IOS/UNITY_ANDROID)、Build Settings平台切换'},
+      {id:'2.3',name:'核心系统层',concept:'内存管理、数学库、数据结构、容器、字符串处理的设计考量和性能取舍',unity:'Unity的NativeArray/UnsafeUtility/Mathematics包、Burst编译器'}
+    ],
+    assignments:['用C#实现一个模块化的平台检测与信息收集系统，在Unity中按架构层组织代码']
+  },
+  {
+    id:'ch03', section:'part1', sectionName:'第一部分：引擎架构综述', num:'03',
+    title:'构建游戏世界', folder:'Assets/Chapter03/',
+    kps: [
+      {id:'3.1',name:'GameObject与Component',concept:'组合优于继承的组件模式、对象生命周期管理、父子层级关系',unity:'GameObject/MonoBehaviour的正确使用、Awake/Start/Update执行顺序、OnEnable/OnDisable'},
+      {id:'3.2',name:'Tick与主循环',concept:'游戏循环结构、Fixed/Update/Late Update时序、时间管理(deltaTime/scaledTime)',unity:'Time.deltaTime/Time.fixedDeltaTime/Time.timeScale、Update vs FixedUpdate vs LateUpdate'},
+      {id:'3.3',name:'事件系统',concept:'观察者模式、事件总线、消息队列、延迟事件与优先级',unity:'UnityEvent/C# event/delegate的使用场景选择、SendMessage的性能问题与替代方案'},
+      {id:'3.4',name:'场景管理',concept:'场景图数据结构、四叉树/BVH/八叉树空间划分、场景加载卸载',unity:'Unity多场景编辑、SceneManager.LoadScene同步/异步加载、Addressables'}
+    ],
+    assignments:['实现一个简单的组件化GameObject系统（纯C#），支持AddComponent/GetComponent/SendMessage','基于Unity事件系统实现一个场景内的事件总线，支持消息的发送、订阅和取消']
+  },
+  // Part 2: Rendering
+  {
+    id:'ch04', section:'part2', sectionName:'第二部分：渲染系统', num:'04',
+    title:'游戏引擎中的渲染实践', folder:'Assets/Chapter04/', isRender:true, g101:'L01-L06',
+    kps: [
+      {id:'4.1',name:'GPU硬件架构',concept:'渲染管线概览(IA/VS/RS/PS/OM)、GPU核心结构(SM/Warp)、带宽与延迟、缓存层级',unity:'Unity Profiler中GPU分析、Frame Debugger逐Draw Call调试'},
+      {id:'4.2',name:'Mesh/Material/Shader体系',concept:'网格顶点数据结构、顶点缓冲区(VBO/IBO)、材质参数块、Shader变体',unity:'Unity的Mesh/MeshFilter/MeshRenderer体系、MaterialPropertyBlock、Shader Variant Collection'},
+      {id:'4.3',name:'可见性裁剪',concept:'视锥体裁剪、BVH/PVS/遮挡剔除、GPU Driven Culling',unity:'Unity的Frustum Culling/Occlusion Culling设置、LOD Group组件'},
+      {id:'4.4',name:'纹理压缩',concept:'DXT/ETC/ASTC压缩格式、Mipmap、纹理图集(Atlas)、Virtual Texture',unity:'Unity Texture Import设置(Compression/Crunch/Mip Maps)、Texture2DArray'},
+      {id:'4.5',name:'Cluster-Based Mesh Pipeline',concept:'将网格划分Cluster进行GPU端处理、对复杂场景的解耦优势',unity:'Unity SRP中的BatchRendererGroup、GPU Instancing、DrawMeshInstanced'}
+    ],
+    assignments:['用Frame Debugger分析一个场景的完整渲染流程，记录每个Draw Call的来源和用途','实现GPU Instancing绘制大量物体，对比与普通渲染的性能差异']
+  },
+  {
+    id:'ch05', section:'part2', sectionName:'第二部分：渲染系统', num:'05',
+    title:'渲染中光和材质的数学魔法', folder:'Assets/Chapter05/', isRender:true, g101:'L07-L09',
+    kps: [
+      {id:'5.1',name:'PBR理论基础',concept:'微表面模型、Cook-Torrance BRDF、能量守恒、金属/粗糙工作流',unity:'Unity Standard Shader/URP Lit Shader参数映射、UnityStandardBRDF.cginc'},
+      {id:'5.2',name:'传统光照模型',concept:'Blinn-Phong推导、漫反射/高光/环境分量、多光源处理',unity:'手写Blinn-Phong Shader、UnityWorldSpaceLightDir()/UnityWorldSpaceViewDir()'},
+      {id:'5.3',name:'阴影系统',concept:'Shadow Map原理、Cascade Shadow Map(CSM)、PCF/PCSS软阴影',unity:'URP Shadow Settings、SHADOW_CASTER Pass、_MainLightShadowmapTexture、Shadowmask'},
+      {id:'5.4',name:'Lightmap与Light Probe',concept:'烘焙全局光照、球谐函数(SH)编码光照、Light Probe插值',unity:'Unity Lightmap设置、Light Probe Group、LightmapData、LightProbes.GetInterpolatedProbe()'},
+      {id:'5.5',name:'IBL(基于图像的光照)',concept:'环境贴图、漫反射/镜面反射IBL、Split Sum近似、Prefiltered Mipmap',unity:'Reflection Probe、UNITY_SAMPLE_TEXCUBE_LOD、Skybox材质与Cubemap'}
+    ],
+    assignments:['从零实现Blinn-Phong Shader(含多光源+阴影)，对比与Unity Standard Shader的差异','实现一个IBL Shader(漫反射部分用SH，镜面反射部分采样Cubemap Mip)','搭建光照探针场景，验证动态物体在不同位置的间接光照变化']
+  },
+  {
+    id:'ch06', section:'part2', sectionName:'第二部分：渲染系统', num:'06',
+    title:'地形、大气和云的渲染', folder:'Assets/Chapter06/', isRender:true, g101:'L10',
+    kps: [
+      {id:'6.1',name:'地形系统(Heightfield)',concept:'高度场数据结构、四叉树LOD、裂缝(T-Junction)修复、Heightmap存储',unity:'Unity Terrain组件内部结构、TerrainData、Terrain.SampleHeight()'},
+      {id:'6.2',name:'地形材质',concept:'Texture Splatting、Triplanar Mapping、Virtual Texture(MegaTexture)原理',unity:'Unity TerrainLayer、Splatmap、DrawMeshInstancedIndirect+ComputeBuffer'},
+      {id:'6.3',name:'大气散射',concept:'Rayleigh/Mie散射方程、预计算大气散射(LUT)、天空球渲染',unity:'从零实现大气散射Shader(Unity中Ray Marching天空球)、Skybox材质编写'},
+      {id:'6.4',name:'体积云渲染',concept:'体积渲染基础、Ray Marching云、Worley/Perlin噪声建模云形态',unity:'Unity中实现体积云Shader(全屏后处理或粒子系统)、Cloud Shadow投影'}
+    ],
+    assignments:['实现基于四叉树的简单地形LOD系统(C#+Compute Shader)','实现大气散射天空球Shader(Rayleigh+Mie)']
+  },
+  {
+    id:'ch07', section:'part2', sectionName:'第二部分：渲染系统', num:'07',
+    title:'渲染管线、后处理和其他的一切', folder:'Assets/Chapter07/', isRender:true, g101:'L11-L17',
+    kps: [
+      {id:'7.1',name:'环境光遮蔽(AO)',concept:'SSAO/HBAO/GTAO原理、采样策略、模糊降噪',unity:'URP SSAO Renderer Feature、_ScreenSpaceOcclusionTexture、Ray Tracing AO'},
+      {id:'7.2',name:'抗锯齿',concept:'MSAA/FXAA/SMAA/TAA原理、Sub-pixel细节处理、Ghosting问题',unity:'URP Anti-aliasing设置、Camera MSAA、TAA Shader参数调优'},
+      {id:'7.3',name:'后处理管线',concept:'Bloom、Tone Mapping(ACES/Filmic)、Color Grading、LUT',unity:'URP Volume系统、Custom Renderer Feature、全屏Pass Shader编写'},
+      {id:'7.4',name:'前向vs延迟渲染',concept:'Forward/Forward+/Deferred/Cluster-Based Rendering的优缺点和适用场景',unity:'URP Forward/Forward+/Deferred Renderer切换、Light Limit与性能对比'},
+      {id:'7.5',name:'V-Sync与帧同步',concept:'垂直同步、双缓冲/三缓冲、撕裂(Tearing)、输入延迟问题',unity:'QualitySettings.vSyncCount、Application.targetFrameRate、OnDemandRendering'}
+    ],
+    assignments:['实现一个自定义URP Renderer Feature(如自定义后处理效果)','在URP中切换Forward/Forward+/Deferred，测试不同光源数量下的性能差异','从零实现FXAA后处理Shader']
+  },
+  // Part 3: Animation
+  {
+    id:'ch08', section:'part3', sectionName:'第三部分：动画系统', num:'08',
+    title:'动画技术基础', folder:'Assets/Chapter08/',
+    kps: [
+      {id:'8.1',name:'骨骼动画原理',concept:'骨骼层级结构(Skeleton)、蒙皮矩阵、绑定姿势(Bind Pose)、顶点权重的存储与计算',unity:'Unity Avatar系统、SkinnedMeshRenderer、Mesh.boneWeights和Mesh.bindposes'},
+      {id:'8.2',name:'动画数据管线',concept:'动画Clip数据结构(关键帧/曲线)、采样与插值、压缩算法',unity:'Unity Animation Clip、Animation窗口、曲线编辑、AnimationUtility API'},
+      {id:'8.3',name:'蒙皮(Skinning)',concept:'Linear Blend Skinning(LBS)、Dual Quaternion Skinning(DQS)、GPU蒙皮',unity:'SkinnedMeshRenderer.quality、GPU Skinning、ComputeShader实现蒙皮'},
+      {id:'8.4',name:'动画状态机基础',concept:'状态/过渡/条件/参数、Layer与Mask、动画混合(CrossFade/Blend)',unity:'Unity Animator Controller、Animator State Machine、Animator.CrossFade/SetFloat/SetBool'}
+    ],
+    assignments:['用ComputeShader实现GPU蒙皮，与CPU蒙皮对比性能','搭建一个完整的第三人称角色动画状态机(Idle/Walk/Run/Jump)']
+  },
+  {
+    id:'ch09', section:'part3', sectionName:'第三部分：动画系统', num:'09',
+    title:'高级动画技术', folder:'Assets/Chapter09/',
+    kps: [
+      {id:'9.1',name:'Animation Blend Tree',concept:'1D/2D Blend Tree、Blend Space、参数化混合的原理与插值方法',unity:'Unity Blend Tree设置、Animator.SetFloat驱动1D/2D混合、Direct Blend Tree'},
+      {id:'9.2',name:'IK(逆向动力学)',concept:'CCD算法、FABRIK算法、Jacobian IK、LookAt IK、Foot IK',unity:'Unity Animation Rigging包、TwoBoneIKConstraint/MultiAimConstraint、IK Pass'},
+      {id:'9.3',name:'表情动画',concept:'Morph Target/BlendShape原理、FACS表情编码系统、面部捕捉管线',unity:'Unity BlendShape/SkinnedMeshRenderer.SetBlendShapeWeight()、ARKit Face BlendShapes'}
+    ],
+    assignments:['实现FABRIK IK算法(C#)，用于多段骨骼链的逆向运动学求解','搭建表情动画系统(使用BlendShape)，实现表情平滑切换']
+  },
+  // Part 4: Physics
+  {
+    id:'ch10', section:'part4', sectionName:'第四部分：物理系统', num:'10',
+    title:'物理系统基础理论和算法', folder:'Assets/Chapter10/',
+    kps: [
+      {id:'10.1',name:'刚体动力学',concept:'牛顿力学、线速度/角速度、惯性张量、冲量、力与力矩',unity:'Unity的Rigidbody/AddForce/AddTorque、Physics.gravity、Rigidbody.interpolation'},
+      {id:'10.2',name:'碰撞检测(宽相)',concept:'AABB/OBB包围盒、BVH、空间哈希、Sweep and Prune',unity:'Unity的Collider类型(Box/Sphere/Capsule/Mesh)、Physics.BoxCast/Physics.SphereCast'},
+      {id:'10.3',name:'碰撞检测(窄相)',concept:'GJK算法(凸体距离)、EPA算法(穿透深度)、SAT(分离轴定理)',unity:'Unity的Physics.ComputePenetration()、Convex Mesh Collider限制'},
+      {id:'10.4',name:'约束求解与碰撞响应',concept:'接触点生成、冲量求解、摩擦模型、休眠(Sleeping)策略',unity:'Unity Physics Material(摩擦/弹力)、Rigidbody.Sleep()、Physics.sleepThreshold'}
+    ],
+    assignments:['从零实现简单的刚体模拟(C#)：位置/速度/加速度/重力积分','实现AABB碰撞检测+BVH加速结构，可视化碰撞体和层级']
+  },
+  {
+    id:'ch11', section:'part4', sectionName:'第四部分：物理系统', num:'11',
+    title:'物理系统高级应用', folder:'Assets/Chapter11/',
+    kps: [
+      {id:'11.1',name:'弹性体模拟',concept:'弹簧质点系统(Mass-Spring)、有限元法(FEM)基础、软体变形',unity:'Unity Cloth/SkinnedMeshRenderer+物理驱动、粒子约束系统'},
+      {id:'11.2',name:'流体模拟基础',concept:'SPH(平滑粒子流体动力学)、网格法(Eulerian)、浅水方程',unity:'Unity VFX Graph粒子模拟、Compute Shader实现SPH'},
+      {id:'11.3',name:'角色控制器与布娃娃',concept:'Character Controller(CCT)、布娃娃(Ragdoll)系统、物理与动画混合',unity:'Unity CharacterController组件、Ragdoll Wizard、Animator.avatar+物理'}
+    ],
+    assignments:['实现弹簧质点布料模拟(C# + ComputeShader)','搭建Ragdoll角色，实现物理受击倒地效果']
+  },
+  // Part 5: VFX & Audio
+  {
+    id:'ch12', section:'part5', sectionName:'第五部分：特效与声效', num:'12',
+    title:'粒子和声效系统', folder:'Assets/Chapter12/',
+    kps: [
+      {id:'12.1',name:'粒子系统架构',concept:'发射器(Emitter)、粒子生命周期、更新模块(速度/大小/颜色)、渲染模块',unity:'Unity Shuriken Particle System、VFX Graph节点化编辑器、ParticleSystem.MainModule'},
+      {id:'12.2',name:'GPU粒子',concept:'GPU端粒子模拟、Transform Feedback/Compute Shader、大批量粒子渲染',unity:'VFX Graph的GPU Event、Compute Shader粒子系统、Graphics.DrawProcedural'},
+      {id:'12.3',name:'音频引擎基础',concept:'音频管线(解码/空间化/混音)、3D音频衰减模型、混响/遮挡/衍射',unity:'Unity AudioSource/AudioListener、AudioMixer、Spatial Audio'}
+    ],
+    assignments:['用VFX Graph创建一套完整的魔法技能特效(发射→飞行→碰撞→消散)']
+  },
+  // Part 6: Tools
+  {
+    id:'ch13', section:'part6', sectionName:'第六部分：工具链', num:'13',
+    title:'引擎工具链基础', folder:'Assets/Chapter13/',
+    kps: [
+      {id:'13.1',name:'C++反射系统',concept:'RTTI vs 自定义反射、属性(Property)系统、类型工厂注册',unity:'C# Reflection(System.Reflection)、[SerializeField]自定义Inspector、PropertyDrawer'},
+      {id:'13.2',name:'序列化与反序列化',concept:'二进制/JSON/XML序列化、版本兼容、Delta序列化、资产引用解析',unity:'Unity [Serializable]/[SerializeField]、JsonUtility、ScriptableObject、YAML场景格式'},
+      {id:'13.3',name:'数据图表系统',concept:'数据驱动设计、配置表(Excel→代码)、热更新数据',unity:'Unity的ScriptableObject作为数据容器、Google Sheets→Unity工作流、Addressables远程数据'}
+    ],
+    assignments:['用ScriptableObject+自定义Editor实现一个数据配置表系统']
+  },
+  {
+    id:'ch14', section:'part6', sectionName:'第六部分：工具链', num:'14',
+    title:'引擎工具链高级', folder:'Assets/Chapter14/',
+    kps: [
+      {id:'14.1',name:'编辑器架构',concept:'MVC/MVVM在编辑器中的应用、命令模式(Undo/Redo)、Dockable面板系统',unity:'Unity Editor Window、EditorGUILayout、Undo.RecordObject、SerializeReference'},
+      {id:'14.2',name:'工具间通信',concept:'IPC(进程间通信)、资产交换格式(FBX/USD/glTF)、DCC工具集成',unity:'Unity AssetPostprocessor、AssetDatabase、FBX Import Pipeline、USD SDK集成'},
+      {id:'14.3',name:'版本兼容与资产迁移',concept:'资产版本号管理、自动迁移脚本、向后兼容策略',unity:'Unity Asset Pipeline V2、AssetDatabase.ForceReserializeAssets、Prefab迁移'}
+    ],
+    assignments:['开发一个自定义EditorWindow工具(如场景资源浏览器或批量重命名工具)']
+  },
+  // Part 7: Gameplay & AI
+  {
+    id:'ch15', section:'part7', sectionName:'第七部分：GamePlay与AI', num:'15',
+    title:'GamePlay玩法系统基础', folder:'Assets/Chapter15/',
+    kps: [
+      {id:'15.1',name:'事件系统',concept:'事件驱动架构、事件总线的线程安全、事件过滤与路由',unity:'C# event/UnityEvent/EventBus模式的选择、Input System的事件驱动设计'},
+      {id:'15.2',name:'脚本系统',concept:'Lua/C#脚本嵌入、脚本与引擎的绑定层、热更新机制',unity:'Unity的Mono/IL2CPP、XLua/ILRuntime热更方案、MonoBehaviour生命周期管理'},
+      {id:'15.3',name:'可视化脚本/蓝图',concept:'节点图编辑器、状态机可视化、数据流图',unity:'Unity Visual Scripting(Bolt)、AnimatorController可视化状态机、Shader Graph'},
+      {id:'15.4',name:'技能/Buff系统',concept:'Gameplay Ability System(GAS)、Attribute/Tag/Effect架构、技能网络同步',unity:'从零实现GAS-like系统(ScriptableObject技能定义+Attribute组件)'}
+    ],
+    assignments:['实现一个事件驱动的技能系统(技能定义→触发→冷却→效果)','用ScriptableObject搭建Buff/Debuff系统(修改属性/持续时间/叠加规则)']
+  },
+  {
+    id:'ch16', section:'part7', sectionName:'第七部分：GamePlay与AI', num:'16',
+    title:'基础AI', folder:'Assets/Chapter16/',
+    kps: [
+      {id:'16.1',name:'寻路系统',concept:'NavMesh生成原理(Contour/Heightfield/Region)、A*算法、路径平滑(漏斗算法)',unity:'Unity NavMesh/NavMeshAgent、NavMesh.SamplePosition/NavMesh.CalculatePath、NavMesh Link'},
+      {id:'16.2',name:'行为树(BT)',concept:'Composite/Decorator/Action/Task/Condition节点、BT的Tick驱动方式、优先级与打断',unity:'Unity Behavior(Behaviour Tree)、从零实现简单BT框架(Node/Selector/Sequence)'},
+      {id:'16.3',name:'感知系统',concept:'视觉锥、听觉范围、记忆系统、威胁评估',unity:'Physics.OverlapSphere实现听觉、Physics.Raycast实现视觉检测、AI记忆数据存储'}
+    ],
+    assignments:['实现A*寻路+NavMesh路径跟随Agent','搭建行为树AI(巡逻→发现玩家→追击→攻击→返回巡逻)']
+  },
+  {
+    id:'ch17', section:'part7', sectionName:'第七部分：GamePlay与AI', num:'17',
+    title:'高级AI', folder:'Assets/Chapter17/',
+    kps: [
+      {id:'17.1',name:'ML在游戏AI中的应用',concept:'强化学习(PPO/DQN)基础、模仿学习、ML-Agent架构',unity:'Unity ML-Agents Toolkit、Training与Inference、mlagents Python包'},
+      {id:'17.2',name:'群体行为',concept:'Boids/Flocking(分离/聚合/对齐)、群体避障、领导跟随',unity:'ComputeShader实现Boids、ECS+Jobs实现大规模群体Agent'},
+      {id:'17.3',name:'GOAP(目标导向行动规划)',concept:'世界状态/行动/目标、A*求解行动序列、动态规划vs静态规划',unity:'从零实现GOAP系统(WorldState/Action/Goal/Planner)'}
+    ],
+    assignments:['用ML-Agents训练一个会踢足球或躲避障碍的Agent']
+  },
+  // Part 8: Networking
+  {
+    id:'ch18', section:'part8', sectionName:'第八部分：网络架构', num:'18',
+    title:'网络游戏架构基础', folder:'Assets/Chapter18/',
+    kps: [
+      {id:'18.1',name:'帧同步(Lockstep)',concept:'确定性逻辑、帧锁定、输入同步、不一致检测与修复',unity:'Unity的FixedUpdate确定性注意事项、帧同步框架搭建'},
+      {id:'18.2',name:'状态同步',concept:'Server Authoritative、状态快照、插值(Interpolation)、外推(Extrapolation)',unity:'Unity Netcode for GameObjects(NetworkVariable/RPC)、NetworkTransform'},
+      {id:'18.3',name:'网络延迟处理',concept:'延迟补偿(Lag Compensation)、客户端预测(Client Prediction)、Server Reconciliation',unity:'Netcode的ClientNetworkTransform、NetworkRigidbody、延迟补偿实现'}
+    ],
+    assignments:['实现一个简单的帧同步原型(两台设备跑相同确定性逻辑)','用Netcode for GameObjects实现一个多人在线小球同步Demo']
+  },
+  {
+    id:'ch19', section:'part8', sectionName:'第八部分：网络架构', num:'19',
+    title:'网络游戏进阶架构', folder:'Assets/Chapter19/',
+    kps: [
+      {id:'19.1',name:'预测回滚(Rollback Netcode)',concept:'GGPO原理、输入队列、状态回滚与恢复、确定性序列化',unity:'从零实现简化版Rollback系统(FixedUpdate快照+回滚)'},
+      {id:'19.2',name:'一致性处理',concept:'浮点确定性(定点数)、随机数种子同步、Checksum校验',unity:'Unity的Unity.Mathematics.Random确定性、FixedPoint定点数库'},
+      {id:'19.3',name:'服务器架构',concept:'房间/大厅/匹配系统、Dedicated Server、Headless Mode、服务发现',unity:'Unity Game Server Hosting/Matchmaker、DGS(专用游戏服务器)、Headless Build'}
+    ],
+    assignments:['实现带输入回滚的简单格斗游戏原型(使用定点数保证确定性)']
+  },
+  // Part 9: Modern & Frontier
+  {
+    id:'ch20', section:'part9', sectionName:'第九部分：现代架构与前沿', num:'20',
+    title:'面向数据编程与任务系统', folder:'Assets/Chapter20/',
+    kps: [
+      {id:'20.1',name:'面向数据设计(DOD)',concept:'AoS→SoA数据转换、Cache友好设计、内存布局优化',unity:'Unity DOTS/ECS、IComponentData/IBaker、Entity查询与System'},
+      {id:'20.2',name:'Job System与并行',concept:'Job依赖图、多线程调度、无锁数据结构、Fence与Barrier',unity:'Unity C# Job System(IJob/IJobParallelFor)、NativeArray/NativeContainer安全'},
+      {id:'20.3',name:'Burst编译与SIMD',concept:'Burst编译器原理、SIMD自动向量化、HPC#子集限制',unity:'[BurstCompile]、Burst Inspector分析、与Job System配合使用'}
+    ],
+    assignments:['用ECS+Job+Burst实现万单位同屏战斗场景，与GameObject实现对比性能']
+  },
+  {
+    id:'ch21', section:'part9', sectionName:'第九部分：现代架构与前沿', num:'21',
+    title:'动态全局光照和Lumen', folder:'Assets/Chapter21/', isRender:true, g101:'L18-L20',
+    kps: [
+      {id:'21.1',name:'实时全局光照回顾',concept:'Radiance/Radiosity方法、Photon Mapping、Light Propagation Volume',unity:'Unity Enlighten/Progressive Lightmapper、APV(Adaptive Probe Volumes)'},
+      {id:'21.2',name:'Lumen架构(上)：空间表示',concept:'Screen Space Probe、Mesh Distance Field/SDF、Surface Cache、Card Representation',unity:'从零实现屏幕空间探针系统、SDF Mesh表示'},
+      {id:'21.3',name:'Lumen架构(下)：追踪与降噪',concept:'多层级追踪、Radiance Caching、时空降噪',unity:'ComputeShader实现简化的Screen Space GI Trace'},
+      {id:'21.4',name:'动态GI的实用方案',concept:'Light Probe实时更新、Reflection Probe混合、预计算与实时GI的混合策略',unity:'Unity APV配置、LightProbes.needsRetetrahedralization、GPU Lightmapper'}
+    ],
+    assignments:['实现屏幕空间辐射缓存+简化的Screen Trace GI','搭建APV场景，验证动态照明下Light Probe的实时更新']
+  },
+  {
+    id:'ch22', section:'part9', sectionName:'第九部分：现代架构与前沿', num:'22',
+    title:'GPU驱动几何管线与Nanite', folder:'Assets/Chapter22/', isRender:true, g101:'L21-L22',
+    kps: [
+      {id:'22.1',name:'GPU Driven Rendering',concept:'Indirect Draw、GPU端剔除、Multi-Draw Indirect、Bindless Resource',unity:'Graphics.DrawMeshInstancedIndirect、ComputeBuffer用作参数缓冲、SRP Batcher原理'},
+      {id:'22.2',name:'Virtualized Geometry',concept:'几何虚拟化概念、Cluster-Based Rendering、Cluster分组Tessellation策略',unity:'Mesh Shader/Meshlet流程、DrawProcedural+ComputeShader组合'},
+      {id:'22.3',name:'Visibility Buffer',concept:'与传统GBuffer的区别、MaterialID编码、Deferred Material Shading',unity:'从零实现VisBuffer管线(ComputeShader光栅化+材质延迟解析)'}
+    ],
+    assignments:['实现GPU端裁剪+Indirect Draw的大量Mesh渲染系统']
+  }
+];
+
+// ====== STATE MANAGEMENT ======
+const STORAGE_KEY = 'games104-learning-progress';
+let state = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  const init = {kp:{},assign:{}};
+  chapters.forEach(ch => {
+    ch.kps.forEach(kp => { init.kp[kp.id] = false; });
+    ch.assignments.forEach((_, i) => { init.assign[ch.id + '_a' + i] = false; });
+  });
+  return init;
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  updateStats();
+}
+
+function toggleKP(kpId) {
+  state.kp[kpId] = !state.kp[kpId];
+  saveState();
+  renderAll();
+  showToast(state.kp[kpId] ? '✅ 知识点已完成' : '↩ 知识点已取消');
+}
+
+function toggleAssign(chId, idx) {
+  const key = chId + '_a' + idx;
+  state.assign[key] = !state.assign[key];
+  saveState();
+  renderAll();
+  showToast(state.assign[key] ? '✅ 作业已完成' : '↩ 作业已取消');
+}
+
+// ====== RENDERING ======
+let currentFilter = 'all';
+let searchQuery = '';
+
+function getChapterProgress(ch) {
+  const kpDone = ch.kps.filter(kp => state.kp[kp.id]).length;
+  const kpTotal = ch.kps.length;
+  const assDone = ch.assignments.filter((_, i) => state.assign[ch.id + '_a' + i]).length;
+  const assTotal = ch.assignments.length;
+  const total = kpDone + assDone;
+  const totalMax = kpTotal + assTotal;
+  const status = total === 0 ? 'none' : total === totalMax ? 'completed' : 'in-progress';
+  return {kpDone, kpTotal, assDone, assTotal, total, totalMax, status};
+}
+
+function getGlobalProgress() {
+  let kpDone=0, kpTotal=0, assDone=0, assTotal=0, chDone=0;
+  chapters.forEach(ch => {
+    const p = getChapterProgress(ch);
+    kpDone += p.kpDone; kpTotal += p.kpTotal;
+    assDone += p.assDone; assTotal += p.assTotal;
+    if (p.status === 'completed') chDone++;
+  });
+  const totalDone = kpDone + assDone;
+  const totalMax = kpTotal + assTotal;
+  const pct = totalMax > 0 ? Math.round(totalDone / totalMax * 100) : 0;
+  return {kpDone, kpTotal, assDone, assTotal, chDone, chTotal: chapters.length, pct};
+}
+
+function updateStats() {
+  const g = getGlobalProgress();
+  document.getElementById('statChapters').textContent = g.chDone + '/' + g.chTotal;
+  document.getElementById('statKP').textContent = g.kpDone + '/' + g.kpTotal;
+  document.getElementById('statAssign').textContent = g.assDone + '/' + g.assTotal;
+  document.getElementById('statPercent').textContent = g.pct + '%';
+  document.getElementById('progressLabel').textContent = g.pct + '%';
+  document.getElementById('globalProgressBar').style.width = g.pct + '%';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+function filterChapters(filter) {
+  currentFilter = filter;
+  document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
+  document.getElementById('filter' + filter.charAt(0).toUpperCase() + filter.slice(1).replace('-',''))?.classList.add('active');
+  renderAll();
+}
+
+function onSectionFilter() {
+  renderAll();
+}
+
+function onSearch(q) {
+  searchQuery = q.toLowerCase();
+  renderAll();
+}
+
+function resetAll() {
+  if (confirm('确定要重置全部学习进度吗？此操作不可撤销。')) {
+    state = loadState(); // reload fresh
+    Object.keys(state.kp).forEach(k => state.kp[k] = false);
+    Object.keys(state.assign).forEach(k => state.assign[k] = false);
+    saveState();
+    renderAll();
+    showToast('已重置全部进度');
+  }
+}
+
+function shouldShowChapter(ch) {
+  const p = getChapterProgress(ch);
+  // Status filter
+  if (currentFilter === 'completed' && p.status !== 'completed') return false;
+  if (currentFilter === 'in-progress' && p.status !== 'in-progress') return false;
+  if (currentFilter === 'incomplete' && p.status === 'completed') return false;
+  // Section filter
+  const sectionSel = document.getElementById('sectionFilter').value;
+  if (sectionSel !== 'all' && ch.section !== sectionSel) return false;
+  // Search
+  if (searchQuery) {
+    const searchText = (ch.title + ' ' + ch.kps.map(k=>k.name+' '+k.concept+' '+k.unity).join(' ')).toLowerCase();
+    if (!searchText.includes(searchQuery)) return false;
+  }
+  return true;
+}
+
+function renderChapterCard(ch) {
+  const p = getChapterProgress(ch);
+  let cardClass = 'chapter-card';
+  if (ch.isRender) cardClass += ' render-chapter';
+  if (ch.isPrep) cardClass += ' prep-chapter';
+  if (p.status === 'completed') cardClass += ' completed';
+  else if (p.status === 'in-progress') cardClass += ' in-progress';
+
+  let pillClass = 'progress-pill ';
+  let pillText = '';
+  if (p.status === 'completed') { pillClass += 'full'; pillText = '✓ 完成'; }
+  else if (p.status === 'none') { pillClass += 'none'; pillText = '未开始'; }
+  else { pillClass += 'partial'; pillText = p.total + '/' + p.totalMax; }
+
+  const miniPct = p.totalMax > 0 ? Math.round(p.total / p.totalMax * 100) : 0;
+
+  let badges = '';
+  if (ch.isRender) badges += '<span class="badge render-badge">🎨 渲染</span>';
+  if (ch.g101) badges += '<span class="badge g101-badge">G101: ' + ch.g101 + '</span>';
+  if (ch.isPrep) badges += '<span class="badge g101-badge">前置补充</span>';
+
+  let html = '<div class="' + cardClass + '" id="card-' + ch.id + '">';
+  html += '<div class="card-header" onclick="toggleCard(\'' + ch.id + '\')">';
+  html += '<div class="left">';
+  html += '<span class="ch-num">' + (ch.num || '预备') + '</span>';
+  html += '<span class="ch-title">' + ch.title + '</span>';
+  html += '<span class="ch-info">' + ch.kps.length + '知识点 · ' + ch.assignments.length + '作业</span>';
+  html += '</div>';
+  html += '<div class="right">';
+  html += badges;
+  html += '<span class="' + pillClass + '">' + pillText + '</span>';
+  html += '<div class="card-progress-mini"><div class="fill" style="width:' + miniPct + '%"></div></div>';
+  html += '<span class="arrow">▶</span>';
+  html += '</div></div>';
+
+  // Body
+  html += '<div class="card-body" id="body-' + ch.id + '">';
+  html += '<p style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">📁 ' + ch.folder + '</p>';
+
+  // KP table
+  html += '<table class="kp-table"><thead><tr><th>编号</th><th>知识点</th><th>基础概念</th><th>Unity最佳实践</th><th>✓</th></tr></thead><tbody>';
+  ch.kps.forEach(kp => {
+    const checked = state.kp[kp.id];
+    html += '<tr' + (checked ? ' style="opacity:0.7"' : '') + '>';
+    html += '<td class="kp-num">' + kp.id + '</td>';
+    html += '<td class="kp-name' + (checked ? '" style="text-decoration:line-through"' : '"') + '>' + kp.name + '</td>';
+    html += '<td class="kp-concept">' + kp.concept + '</td>';
+    html += '<td class="kp-unity">' + kp.unity + '</td>';
+    html += '<td class="kp-check"><input type="checkbox" class="kp-checkbox" ' + (checked ? 'checked' : '') + ' onclick="event.stopPropagation();toggleKP(\'' + kp.id + '\')"></td>';
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+
+  // Assignments
+  if (ch.assignments.length > 0) {
+    html += '<div class="assignments"><h4>📝 Unity实践作业</h4>';
+    ch.assignments.forEach((a, i) => {
+      const key = ch.id + '_a' + i;
+      const done = state.assign[key];
+      html += '<div class="assignment-item">';
+      html += '<input type="checkbox" class="as-check kp-checkbox" ' + (done ? 'checked' : '') + ' onclick="event.stopPropagation();toggleAssign(\'' + ch.id + '\',' + i + ')">';
+      html += '<span class="as-desc' + (done ? ' as-done' : '') + '">作业' + (i+1) + '：' + a + '</span>';
+      html += '</div>';
+    });
+    html += '</div>';
+  }
+
+  html += '</div></div>';
+  return html;
+}
+
+function toggleCard(id) {
+  const body = document.getElementById('body-' + id);
+  const header = document.getElementById('card-' + id).querySelector('.card-header');
+  body.classList.toggle('open');
+  if (body.classList.contains('open')) {
+    header.classList.add('open');
+  } else {
+    header.classList.remove('open');
+  }
+}
+
+function renderAll() {
+  const container = document.getElementById('chaptersContainer');
+  let currentSection = '';
+  let html = '';
+
+  chapters.forEach(ch => {
+    if (!shouldShowChapter(ch)) return;
+
+    if (ch.sectionName && ch.sectionName !== currentSection) {
+      currentSection = ch.sectionName;
+      let sectionTag = '';
+      if (ch.section === 'part2' || ch.section === 'prep') sectionTag = ' <span class="tag render">渲染重点</span>';
+      else if (ch.section === 'part1') sectionTag = ' <span class="tag core">基础</span>';
+      const sectionChapters = chapters.filter(c => c.section === ch.section);
+      const sectionDone = sectionChapters.filter(c => getChapterProgress(c).status === 'completed').length;
+      html += '<div class="section-title">' + currentSection + sectionTag + ' <span class="count">' + sectionDone + '/' + sectionChapters.length + ' 章完成</span></div>';
+    }
+
+    html += renderChapterCard(ch);
+  });
+
+  if (!html.trim()) {
+    html = '<div style="text-align:center;padding:60px;color:var(--text-muted);">没有匹配的章节<br><br>尝试调整筛选条件</div>';
+  }
+
+  container.innerHTML = html;
+  updateStats();
+}
+
+// Initialize
+renderAll();
+
+// Check for first visit
+if (!localStorage.getItem(STORAGE_KEY + '_visited')) {
+  localStorage.setItem(STORAGE_KEY + '_visited', '1');
+  // Auto-expand prep section
+  setTimeout(() => { const b = document.getElementById('body-prep'); if(b) b.classList.add('open'); }, 300);
+}
+</script>
+</body>
+</html>
